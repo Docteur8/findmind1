@@ -1,0 +1,158 @@
+//lib/data/datasources/ai_api_datasource.dart
+import 'api_client.dart';
+import '../models/ai_response_model.dart';
+import '../../core/constants/api_constants.dart';
+
+/// Source de données pour l'API IA
+class AiApiDataSource {
+  final ApiClient apiClient;
+
+  AiApiDataSource({required this.apiClient});
+
+  /// Envoie un message à l'IA
+  Future<AiResponseModel> sendMessage({
+    required String message,
+    required String model,
+    List<Map<String, String>>? conversationHistory,
+    int maxTokens = 2000,
+    double temperature = 0.7,
+  }) async {
+    final messages = _buildMessages(message, conversationHistory);
+    
+    final body = _buildRequestBody(
+      model: model,
+      messages: messages,
+      maxTokens: maxTokens,
+      temperature: temperature,
+    );
+
+    final endpoint = _getEndpoint();
+    final response = await apiClient.post(
+      endpoint,
+      body: body,
+    );
+
+    return AiResponseModel.fromApiResponse(response);
+  }
+
+  /// Résume un contenu
+  Future<AiResponseModel> summarizeContent(
+    String content,
+    String model, {
+    int? maxLength,
+    String language = 'français',
+    int maxTokens = 2000,
+    double temperature = 0.7,
+  }) async {
+    final lengthInstruction = maxLength != null
+        ? 'Le résumé doit contenir environ $maxLength mots.'
+        : 'Faites un résumé concis et pertinent.';
+
+    final prompt =
+        '''
+Résumez le contenu suivant en $language de manière claire et structurée.
+$lengthInstruction
+
+Contenu à résumer :
+---
+$content
+---
+
+Fournissez un résumé qui capture les points essentiels du contenu.
+''';
+
+    return sendMessage(
+      message: prompt, 
+      model: model,
+      maxTokens: maxTokens,
+      temperature: temperature,
+    );
+  }
+
+  // ... (les autres méthodes restent similaires mais utilisent les nouveaux paramètres)
+
+  // ========== Méthodes privées ==========
+
+  /// Construit les messages selon le format du fournisseur
+  List<Map<String, String>> _buildMessages(
+    String message, 
+    List<Map<String, String>>? conversationHistory
+  ) {
+    final messages = <Map<String, String>>[];
+    
+    // Message système
+    messages.add({
+      'role': 'system',
+      'content': 'Vous êtes FileMind, un assistant intelligent pour l\'analyse de fichiers. Répondez de manière utile.',
+    });
+    
+    // Historique de conversation
+    if (conversationHistory != null) {
+      messages.addAll(conversationHistory);
+    }
+    
+    // Message utilisateur
+    messages.add({'role': 'user', 'content': message});
+    
+    return messages;
+  }
+
+  /// Construit le corps de la requête selon le fournisseur
+  Map<String, dynamic> _buildRequestBody({
+    required String model,
+    required List<Map<String, String>> messages,
+    required int maxTokens,
+    required double temperature,
+  }) {
+    final baseBody = {
+      'model': model,
+      'messages': messages,
+      'temperature': temperature,
+      'max_tokens': maxTokens,
+    };
+
+    // Adaptations spécifiques par fournisseur
+    switch (apiClient.provider) {
+      case ApiConstants.anthropic:
+        return {
+          'model': model,
+          'prompt': _formatAnthropicPrompt(messages),
+          'max_tokens_to_sample': maxTokens,
+          'temperature': temperature,
+        };
+      default:
+        return baseBody;
+    }
+  }
+
+  /// Formate le prompt pour Anthropic
+  String _formatAnthropicPrompt(List<Map<String, String>> messages) {
+    final buffer = StringBuffer();
+    
+    for (final message in messages) {
+      final role = message['role'];
+      final content = message['content'];
+      
+      if (role == 'system') {
+        buffer.write('\n\nHuman: $content');
+      } else if (role == 'user') {
+        buffer.write('\n\nHuman: $content');
+      } else if (role == 'assistant') {
+        buffer.write('\n\nAssistant: $content');
+      }
+    }
+    
+    buffer.write('\n\nAssistant:');
+    return buffer.toString();
+  }
+
+  /// Obtient l'endpoint approprié selon le fournisseur
+  String _getEndpoint() {
+    switch (apiClient.provider) {
+      case ApiConstants.anthropic:
+        return ApiConstants.messages;
+      default:
+        return ApiConstants.chatCompletions;
+    }
+  }
+}
