@@ -91,7 +91,7 @@ Carte avec 4 boutons principaux :
 
 **Transformation**
 
-- **Traduire** : Multilingue (EN, ES, DE, IT)
+- **Traduire** : Multilingue (EN, ES, DE, IT et autre)
 - **Améliorer** : Réécriture avec meilleur style
 
 #### Menu Actions
@@ -195,7 +195,8 @@ Carte avec 4 boutons principaux :
 
 - **TXT** : Texte brut
 - **JSON** : Format structuré
-- **Plus à venir** : PDF, DOCX, etc.
+- **Plus à venir** : PDF, DOCX, dejà existant
+  
 
 #### Fonctionnalités
 
